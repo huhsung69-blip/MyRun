@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#0B0B10</color>
+    <color name="ink">#F4F4F6</color>
+    <color name="dim">#8A8A96</color>
+    <color name="go">#00C271</color>
+    <color name="pause">#FF9F0A</color>
+    <color name="stop">#FF5A4F</color>
+</resources>
