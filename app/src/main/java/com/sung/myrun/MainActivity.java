@@ -2,6 +2,7 @@ package com.sung.myrun;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -11,8 +12,12 @@ import android.os.Handler;
 import android.os.Looper;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.Voice;
+import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -25,8 +30,9 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
 
-    private TextView tvDist, tvTime, tvPace, tvSpeed, tvCad, tvSteps, tvHist;
-    private Button bMain, bStop, bVoice;
+    private TextView tvDist, tvTime, tvPace, tvSpeed, tvCad, tvSteps;
+    private LinearLayout histList;
+    private Button bMain, bStop, bVoice, bAdd;
     private final Handler h = new Handler(Looper.getMainLooper());
     private boolean wasRunning = false;
 
@@ -50,7 +56,8 @@ public class MainActivity extends Activity {
         tvSpeed = findViewById(R.id.speed);
         tvCad = findViewById(R.id.cadence);
         tvSteps = findViewById(R.id.steps);
-        tvHist = findViewById(R.id.history);
+        histList = findViewById(R.id.history);
+        bAdd = findViewById(R.id.btnAdd);
         bMain = findViewById(R.id.btnMain);
         bStop = findViewById(R.id.btnStop);
         bVoice = findViewById(R.id.btnVoice);
@@ -58,6 +65,7 @@ public class MainActivity extends Activity {
         bMain.setOnClickListener(v -> onMain());
         bStop.setOnClickListener(v -> send(RunService.ACTION_STOP));
         bVoice.setOnClickListener(v -> nextVoice());
+        bAdd.setOnClickListener(v -> showAddDialog());
 
         tts = new TextToSpeech(this, status -> {
             if (status != TextToSpeech.SUCCESS) { bVoice.setText("음성 엔진 없음"); return; }
@@ -201,21 +209,40 @@ public class MainActivity extends Activity {
         wasRunning = RunService.running;
     }
 
+    // ---------- 기록 저장소 ----------
+    private List<String> loadRecords() {
+        String list = getSharedPreferences("runs", MODE_PRIVATE).getString("list", "");
+        List<String> out = new ArrayList<>();
+        for (String l : list.split("\n")) if (!l.trim().isEmpty()) out.add(l.trim());
+        return out;
+    }
+
+    private void saveRecords(List<String> recs) {
+        // 최신 기록이 위로 오도록 시각 기준 정렬
+        Collections.sort(recs, (a, c) -> Long.compare(whenOf(c), whenOf(a)));
+        getSharedPreferences("runs", MODE_PRIVATE).edit().putString("list", String.join("\n", recs)).apply();
+    }
+
+    private static long whenOf(String rec) {
+        try { return Long.parseLong(rec.split(",")[0]); } catch (Exception e) { return 0; }
+    }
+
+    // ---------- 지난 기록 표시 ----------
     private void renderHistory() {
-        SharedPreferences p = getSharedPreferences("runs", MODE_PRIVATE);
-        String list = p.getString("list", "");
-        if (list.isEmpty()) { tvHist.setText("아직 기록이 없습니다"); return; }
+        histList.removeAllViews();
+        List<String> recs = loadRecords();
+        if (recs.isEmpty()) { histList.addView(histText("아직 기록이 없습니다", false)); return; }
 
         SimpleDateFormat f = new SimpleDateFormat("M/d (E) HH:mm", Locale.KOREAN);
-        StringBuilder sb = new StringBuilder();
-        String[] lines = list.split("\n");
-        for (int i = 0; i < lines.length && i < 50; i++) {
-            String[] c = lines[i].split(",");
+        for (int i = 0; i < recs.size() && i < 100; i++) {
+            String rec = recs.get(i);
+            String[] c = rec.split(",");
             if (c.length < 3) continue;
             try {
                 long when = Long.parseLong(c[0]);
                 double m = Double.parseDouble(c[1]);
                 long ms = Long.parseLong(c[2]);
+                StringBuilder sb = new StringBuilder();
                 sb.append(f.format(new Date(when)))
                   .append("\n   ")
                   .append(String.format(Locale.US, "%.2f km", m / 1000))
@@ -225,9 +252,128 @@ public class MainActivity extends Activity {
                     int st = Integer.parseInt(c[3]);
                     if (st > 0 && ms > 0) sb.append("   ").append(Math.round(st / (ms / 60000.0))).append("spm");
                 }
-                sb.append("\n\n");
+                TextView tv = histText(sb.toString(), true);
+                tv.setOnLongClickListener(v -> { confirmDelete(rec); return true; });
+                histList.addView(tv);
             } catch (NumberFormatException ignored) { }
         }
-        tvHist.setText(sb.toString().trim());
+        TextView hint = histText("기록을 길게 누르면 삭제할 수 있어요", false);
+        hint.setTextColor(getColor(R.color.dim));
+        hint.setTextSize(13);
+        histList.addView(hint);
     }
+
+    private TextView histText(String text, boolean clickable) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(getColor(R.color.ink));
+        tv.setTextSize(16);
+        int pad = dp(10);
+        tv.setPadding(0, pad, 0, pad);
+        if (clickable) tv.setBackgroundResource(android.R.drawable.list_selector_background);
+        return tv;
+    }
+
+    private void confirmDelete(String rec) {
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("기록 삭제")
+                .setMessage("이 기록을 삭제할까요? 되돌릴 수 없습니다.")
+                .setNegativeButton("취소", null)
+                .setPositiveButton("삭제", (d, w) -> {
+                    List<String> recs = loadRecords();
+                    recs.remove(rec);
+                    saveRecords(recs);
+                    renderHistory();
+                })
+                .show();
+    }
+
+    // ---------- 기록 직접 추가 ----------
+    private void showAddDialog() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(24), dp(8), dp(24), 0);
+
+        String today = new SimpleDateFormat("yyyy-MM-dd", Locale.KOREA).format(new Date());
+        EditText eDate  = field(box, "날짜 (예: 2026-11-28)", today, InputType.TYPE_CLASS_DATETIME);
+        EditText eStart = field(box, "출발 시각 (예: 07:30)", "", InputType.TYPE_CLASS_DATETIME);
+        EditText eDist  = field(box, "거리 km (예: 5.23)", "",
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        EditText eDur   = field(box, "걸린 시간 (예: 31:20 또는 1:05:30)", "", InputType.TYPE_CLASS_DATETIME);
+        EditText eSteps = field(box, "걸음 수 (모르면 비워 두세요)", "", InputType.TYPE_CLASS_NUMBER);
+
+        AlertDialog dlg = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("기록 추가")
+                .setView(box)
+                .setNegativeButton("취소", null)
+                .setPositiveButton("저장", null)
+                .create();
+        dlg.setOnShowListener(d -> dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String err = null;
+            long when = 0, ms = 0;
+            double km = 0;
+            int st = 0;
+            try {
+                String startTxt = eStart.getText().toString().trim();
+                if (startTxt.isEmpty()) startTxt = "00:00";
+                SimpleDateFormat pf = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.KOREA);
+                pf.setLenient(false);
+                when = pf.parse(eDate.getText().toString().trim() + " " + startTxt).getTime();
+            } catch (Exception e) { err = "날짜·시각을 2026-11-28, 07:30 형식으로 넣어 주세요"; }
+            if (err == null) {
+                try {
+                    km = Double.parseDouble(eDist.getText().toString().trim().replace(',', '.'));
+                    if (km <= 0 || km > 500) err = "거리를 확인해 주세요";
+                } catch (Exception e) { err = "거리를 숫자로 넣어 주세요 (예: 5.23)"; }
+            }
+            if (err == null) {
+                ms = parseDuration(eDur.getText().toString().trim());
+                if (ms <= 0) err = "걸린 시간을 31:20 또는 1:05:30 형식으로 넣어 주세요";
+            }
+            if (err == null) {
+                String sTxt = eSteps.getText().toString().trim();
+                if (!sTxt.isEmpty()) {
+                    try { st = Integer.parseInt(sTxt); } catch (Exception e) { err = "걸음 수를 숫자로 넣어 주세요"; }
+                }
+            }
+            if (err != null) { Toast.makeText(this, err, Toast.LENGTH_LONG).show(); return; }
+
+            List<String> recs = loadRecords();
+            recs.add(when + "," + Math.round(km * 1000) + "," + ms + "," + st);
+            saveRecords(recs);
+            renderHistory();
+            Toast.makeText(this, "기록을 추가했습니다", Toast.LENGTH_SHORT).show();
+            dlg.dismiss();
+        }));
+        dlg.show();
+    }
+
+    /** "31:20" → 31분 20초, "1:05:30" → 1시간 5분 30초 */
+    private static long parseDuration(String t) {
+        try {
+            String[] p = t.split(":");
+            long sec;
+            if (p.length == 2) sec = Long.parseLong(p[0]) * 60 + Long.parseLong(p[1]);
+            else if (p.length == 3) sec = Long.parseLong(p[0]) * 3600 + Long.parseLong(p[1]) * 60 + Long.parseLong(p[2]);
+            else return -1;
+            return sec * 1000;
+        } catch (Exception e) { return -1; }
+    }
+
+    private EditText field(LinearLayout box, String label, String value, int type) {
+        TextView l = new TextView(this);
+        l.setText(label);
+        l.setTextSize(14);
+        l.setPadding(0, dp(12), 0, dp(2));
+        box.addView(l);
+        EditText e = new EditText(this);
+        e.setText(value);
+        e.setInputType(type);
+        e.setSingleLine(true);
+        e.setTextSize(18);
+        box.addView(e);
+        return e;
+    }
+
+    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 }
