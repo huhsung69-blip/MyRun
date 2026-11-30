@@ -12,9 +12,10 @@
         android:orientation="vertical"
         android:paddingLeft="24dp"
         android:paddingRight="24dp"
-        android:paddingTop="56dp"
+        android:paddingTop="48dp"
         android:paddingBottom="32dp">
 
+        <!-- 거리 (가장 크게) -->
         <TextView style="@style/Label" android:text="거리 (km)" />
         <TextView
             android:id="@+id/dist"
@@ -22,24 +23,40 @@
             android:text="0.00"
             android:textSize="96sp" />
 
-        <TextView style="@style/Label" android:layout_marginTop="24dp" android:text="시간" />
-        <TextView
-            android:id="@+id/time"
-            style="@style/Big"
-            android:text="00:00"
-            android:textSize="64sp" />
+        <!-- 시간 | 평균 페이스 -->
+        <LinearLayout style="@style/Row" android:layout_marginTop="24dp">
+            <LinearLayout style="@style/Cell">
+                <TextView style="@style/Label" android:text="시간" />
+                <TextView android:id="@+id/time" style="@style/Big" android:text="00:00" android:textSize="40sp" />
+            </LinearLayout>
+            <LinearLayout style="@style/Cell">
+                <TextView style="@style/Label" android:text="평균 페이스 (/km)" />
+                <TextView android:id="@+id/pace" style="@style/Big" android:text="--'--&quot;" android:textSize="40sp" />
+            </LinearLayout>
+        </LinearLayout>
 
-        <TextView style="@style/Label" android:layout_marginTop="16dp" android:text="평균 페이스 (/km)" />
+        <!-- 속도 | 케이던스 -->
+        <LinearLayout style="@style/Row" android:layout_marginTop="20dp">
+            <LinearLayout style="@style/Cell">
+                <TextView style="@style/Label" android:text="속도 (km/h)" />
+                <TextView android:id="@+id/speed" style="@style/Big" android:text="0.0" android:textSize="40sp" />
+            </LinearLayout>
+            <LinearLayout style="@style/Cell">
+                <TextView style="@style/Label" android:text="케이던스 (spm)" />
+                <TextView android:id="@+id/cadence" style="@style/Big" android:text="--" android:textSize="40sp" />
+            </LinearLayout>
+        </LinearLayout>
+
         <TextView
-            android:id="@+id/pace"
-            style="@style/Big"
-            android:text="--'--&quot;"
-            android:textSize="36sp" />
+            android:id="@+id/steps"
+            style="@style/Label"
+            android:layout_marginTop="16dp"
+            android:text="걸음 0" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="40dp"
+            android:layout_marginTop="32dp"
             android:orientation="horizontal">
 
             <Button
@@ -67,10 +84,20 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
+        <Button
+            android:id="@+id/btnVoice"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/btn_voice"
+            android:text="목소리: 기본"
+            android:textColor="@color/ink"
+            android:textSize="16sp" />
+
         <TextView
             style="@style/Label"
             android:layout_width="match_parent"
-            android:layout_marginTop="48dp"
+            android:layout_marginTop="40dp"
             android:gravity="start"
             android:text="지난 기록" />
 
