@@ -98,77 +98,66 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <Button
-            android:id="@+id/btnVoice"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="16dp"
-            android:background="@drawable/btn_voice"
-            android:text="목소리: 기본"
-            android:textColor="@color/ink"
-            android:textSize="16sp" />
-
-        <Button
-            android:id="@+id/btnPitch"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="10dp"
-            android:background="@drawable/btn_voice"
-            android:text="목소리 밝기: 보통"
-            android:textColor="@color/ink"
-            android:textSize="16sp" />
-
-        <Button
-            android:id="@+id/btnTtsSettings"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="10dp"
-            android:background="@drawable/btn_voice"
-            android:text="휴대폰 음성 설정 열기"
-            android:textColor="@color/ink"
-            android:textSize="16sp" />
-
-        <Button
-            android:id="@+id/btnAuto"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="10dp"
-            android:background="@drawable/btn_voice"
-            android:text="자동 일시정지  켬"
-            android:textColor="@color/ink"
-            android:textSize="16sp" />
-
+        <!-- 오늘 누적 + 최근 1건 (누르면 기록 화면) -->
         <LinearLayout
+            android:id="@+id/todayCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="40dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_marginTop="28dp"
+            android:background="@drawable/btn_voice"
+            android:clickable="true"
+            android:focusable="true"
+            android:orientation="vertical"
+            android:paddingLeft="18dp"
+            android:paddingTop="14dp"
+            android:paddingRight="18dp"
+            android:paddingBottom="14dp">
 
             <TextView
-                style="@style/Label"
-                android:layout_width="0dp"
-                android:layout_weight="1"
-                android:text="지난 기록" />
-
-            <Button
-                android:id="@+id/btnAdd"
+                android:id="@+id/today"
                 android:layout_width="wrap_content"
-                android:layout_height="44dp"
-                android:background="@drawable/btn_voice"
-                android:paddingLeft="16dp"
-                android:paddingRight="16dp"
-                android:text="+ 기록 추가"
-                android:textColor="@color/ink"
-                android:textSize="15sp" />
+                android:layout_height="wrap_content"
+                android:text="오늘 기록 없음"
+                android:textColor="@color/go"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/latest"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textColor="@color/dim"
+                android:textSize="14sp" />
         </LinearLayout>
 
         <LinearLayout
-            android:id="@+id/history"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:orientation="vertical" />
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnHistory"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_marginEnd="10dp"
+                android:layout_weight="1"
+                android:background="@drawable/btn_voice"
+                android:text="기록 보기"
+                android:textColor="@color/ink"
+                android:textSize="16sp" />
+
+            <Button
+                android:id="@+id/btnSettings"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_weight="1"
+                android:background="@drawable/btn_voice"
+                android:text="설정"
+                android:textColor="@color/ink"
+                android:textSize="16sp" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>
 

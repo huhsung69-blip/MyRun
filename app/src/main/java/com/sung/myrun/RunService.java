@@ -7,7 +7,6 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
@@ -60,6 +59,7 @@ public class RunService extends Service implements LocationListener, SensorEvent
     private Speaker speaker;
     private final Handler h = new Handler(Looper.getMainLooper());
     private long lastNoti = 0;
+    private long startWall = 0;    // 출발 시각
 
     // 걸음
     private float stepBase = -1;
@@ -141,6 +141,7 @@ public class RunService extends Service implements LocationListener, SensorEvent
                 paused = false; autoPaused = false;
                 running = true;
                 segStart = now;
+                startWall = System.currentTimeMillis();
                 lastMoveAt = now;
                 lastStepAt = 0;
                 goForeground();
@@ -365,10 +366,7 @@ public class RunService extends Service implements LocationListener, SensorEvent
 
     private void saveRun() {
         if (meters < 10 && elapsedMs < 10000) return;               // 너무 짧은 기록은 저장 안 함
-        SharedPreferences p = getSharedPreferences("runs", MODE_PRIVATE);
-        String line = System.currentTimeMillis() + "," + Math.round(meters) + "," + elapsedMs + "," + steps;
-        String old = p.getString("list", "");
-        p.edit().putString("list", old.isEmpty() ? line : line + "\n" + old).apply();
+        RunStore.add(this, startWall > 0 ? startWall : System.currentTimeMillis(), meters, elapsedMs, steps);
     }
 
     // 구형 안드로이드 호환용
