@@ -10,10 +10,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.speech.tts.TextToSpeech;
 import android.speech.tts.Voice;
 import android.text.InputType;
-import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -32,12 +30,14 @@ public class MainActivity extends Activity {
 
     private TextView tvDist, tvTime, tvPace, tvSpeed, tvCad, tvSteps;
     private LinearLayout histList;
-    private Button bMain, bStop, bVoice, bAdd;
+    private Button bMain, bStop, bVoice, bAdd, bAuto;
+    private TextView tvCount, tvState;
+    private boolean counting = false;
     private final Handler h = new Handler(Looper.getMainLooper());
     private boolean wasRunning = false;
 
-    private TextToSpeech tts;
-    private final List<Voice> koVoices = new ArrayList<>();
+    private Speaker speaker;
+    private List<Voice> koVoices = new ArrayList<>();
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -61,17 +61,22 @@ public class MainActivity extends Activity {
         bMain = findViewById(R.id.btnMain);
         bStop = findViewById(R.id.btnStop);
         bVoice = findViewById(R.id.btnVoice);
+        bAuto = findViewById(R.id.btnAuto);
+        tvCount = findViewById(R.id.countdown);
+        tvState = findViewById(R.id.state);
 
         bMain.setOnClickListener(v -> onMain());
         bStop.setOnClickListener(v -> send(RunService.ACTION_STOP));
         bVoice.setOnClickListener(v -> nextVoice());
         bAdd.setOnClickListener(v -> showAddDialog());
-
-        tts = new TextToSpeech(this, status -> {
-            if (status != TextToSpeech.SUCCESS) { bVoice.setText("음성 엔진 없음"); return; }
-            RunService.applyVoice(this, tts);
-            loadVoices();
+        bAuto.setOnClickListener(v -> {
+            boolean on = !RunService.autoPauseOn(this);
+            getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("autopause", on).apply();
+            showAutoLabel();
         });
+        showAutoLabel();
+
+        speaker = new Speaker(this, () -> runOnUiThread(this::loadVoices));
     }
 
     @Override protected void onResume() {
@@ -87,47 +92,47 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        if (tts != null) tts.shutdown();
+        if (speaker != null) speaker.shutdown();
         super.onDestroy();
     }
 
     // ---------- 목소리 고르기 ----------
     private void loadVoices() {
-        koVoices.clear();
-        try {
-            for (Voice v : tts.getVoices()) {
-                Locale l = v.getLocale();
-                if (l != null && "ko".equals(l.getLanguage()) && !v.isNetworkConnectionRequired()) koVoices.add(v);
-            }
-        } catch (Exception ignored) { }
-        Collections.sort(koVoices, (a, c) -> a.getName().compareTo(c.getName()));
-        runOnUiThread(this::showVoiceLabel);
+        koVoices = speaker.koreanVoices();
+        showVoiceLabel();
     }
 
     private int currentVoiceIndex() {
-        String name = getSharedPreferences("settings", MODE_PRIVATE).getString("voice", null);
+        String name = speaker.savedVoiceName();
         for (int i = 0; i < koVoices.size(); i++) if (koVoices.get(i).getName().equals(name)) return i;
         return -1;
     }
 
     private void showVoiceLabel() {
-        if (koVoices.isEmpty()) { bVoice.setText("목소리: 기본"); return; }
+        String eng = speaker.isGoogle() ? "구글" : "기본";
+        if (koVoices.isEmpty()) { bVoice.setText(eng + " 음성 (목소리 데이터 없음)"); return; }
         int i = currentVoiceIndex();
-        bVoice.setText(i < 0 ? "목소리: 기본  (눌러서 바꾸기)"
-                             : "목소리 " + (i + 1) + " / " + koVoices.size() + "  (눌러서 바꾸기)");
+        bVoice.setText(eng + " 목소리 " + (i < 0 ? "기본" : (i + 1) + " / " + koVoices.size()) + "  ▸ 바꾸기");
     }
 
     private void nextVoice() {
+        if (!speaker.isGoogle()) {
+            Toast.makeText(this, "구글 TTS가 없습니다. Play 스토어에서 'Google 음성 인식 및 음성 합성'을 설치해 주세요",
+                    Toast.LENGTH_LONG).show();
+        }
         if (koVoices.isEmpty()) {
-            Toast.makeText(this, "설정 → 일반 → 텍스트 음성 변환에서 한국어 음성을 내려받아 주세요", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "설정 → 일반 → 텍스트 음성 변환 → 구글 엔진 설정에서 한국어 음성 데이터를 내려받아 주세요",
+                    Toast.LENGTH_LONG).show();
             return;
         }
         int i = (currentVoiceIndex() + 1) % koVoices.size();
-        Voice v = koVoices.get(i);
-        getSharedPreferences("settings", MODE_PRIVATE).edit().putString("voice", v.getName()).apply();
-        tts.setVoice(v);
-        tts.speak("500미터. 시간 2분 50초. 평균 페이스 5분 40초.", TextToSpeech.QUEUE_FLUSH, null, "sample");
+        speaker.setVoice(koVoices.get(i));
+        speaker.speak("첫 500미터. 시간 2분 50초. 페이스 5분 40초.", true);
         showVoiceLabel();
+    }
+
+    private void showAutoLabel() {
+        bAuto.setText(RunService.autoPauseOn(this) ? "자동 일시정지  켬" : "자동 일시정지  끔");
     }
 
     // ---------- 시작 / 정지 ----------
@@ -162,7 +167,33 @@ public class MainActivity extends Activity {
         else Toast.makeText(this, "거리 측정을 위해 '정확한 위치' 권한이 필요합니다", Toast.LENGTH_LONG).show();
     }
 
+    /** 3, 2, 1 카운트다운 후 시작 */
     private void startRun() {
+        if (counting) return;
+        counting = true;
+        bMain.setEnabled(false);
+        tvCount.setVisibility(View.VISIBLE);
+        String[] steps = {"3", "2", "1", "시작!"};
+        for (int k = 0; k < steps.length; k++) {
+            final String t = steps[k];
+            final boolean go = k == steps.length - 1;
+            h.postDelayed(() -> {
+                tvCount.setText(t);
+                tvCount.setTextSize(go ? 96 : 180);
+                speaker.speak(go ? "시작" : t, true);
+                if (go) {
+                    reallyStart();
+                    h.postDelayed(() -> {
+                        tvCount.setVisibility(View.GONE);
+                        bMain.setEnabled(true);
+                        counting = false;
+                    }, 700);
+                }
+            }, k * 1000L);
+        }
+    }
+
+    private void reallyStart() {
         if (Build.VERSION.SDK_INT >= 29
                 && checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) {
             Toast.makeText(this, "'신체 활동' 권한이 없어 걸음 수·케이던스는 표시되지 않습니다", Toast.LENGTH_LONG).show();
@@ -190,6 +221,10 @@ public class MainActivity extends Activity {
                 ? String.format(Locale.US, "걸음 %,d · 평균 케이던스 %s", RunService.steps,
                         RunService.avgCadence() > 0 ? String.valueOf(RunService.avgCadence()) : "--")
                 : "이 휴대폰에는 걸음 센서가 없습니다");
+
+        if (RunService.running && RunService.autoPaused) tvState.setText("멈춤 감지 · 움직이면 다시 시작합니다");
+        else if (RunService.running && RunService.paused) tvState.setText("일시정지");
+        else tvState.setText("");
 
         if (!RunService.running) {
             bMain.setText("시작");
