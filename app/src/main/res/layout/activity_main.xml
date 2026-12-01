@@ -20,35 +20,99 @@
         android:paddingTop="48dp"
         android:paddingBottom="32dp">
 
-        <!-- 거리 (가장 크게) -->
-        <TextView style="@style/Label" android:text="거리 (km)" />
-        <TextView
-            android:id="@+id/dist"
-            style="@style/Big"
-            android:text="0.00"
-            android:textSize="96sp" />
-
-        <!-- 시간 | 평균 페이스 -->
-        <LinearLayout style="@style/Row" android:layout_marginTop="24dp">
+        <!-- 1줄: 거리 | 시간 (크게) -->
+        <LinearLayout style="@style/Row" android:layout_marginTop="8dp">
             <LinearLayout style="@style/Cell">
-                <TextView style="@style/Label" android:text="시간" />
-                <TextView android:id="@+id/time" style="@style/Big" android:text="00:00" android:textSize="40sp" />
+                <TextView style="@style/Label" android:text="거리 (km)" />
+                <TextView
+                    android:id="@+id/dist"
+                    style="@style/Big"
+                    android:layout_width="match_parent"
+                    android:layout_height="76dp"
+                    android:autoSizeMaxTextSize="64sp"
+                    android:autoSizeMinTextSize="20sp"
+                    android:autoSizeTextType="uniform"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="0.00" />
             </LinearLayout>
             <LinearLayout style="@style/Cell">
-                <TextView style="@style/Label" android:text="평균 페이스 (/km)" />
-                <TextView android:id="@+id/pace" style="@style/Big" android:text="--'--&quot;" android:textSize="40sp" />
+                <TextView style="@style/Label" android:text="시간" />
+                <TextView
+                    android:id="@+id/time"
+                    style="@style/Big"
+                    android:layout_width="match_parent"
+                    android:layout_height="76dp"
+                    android:autoSizeMaxTextSize="64sp"
+                    android:autoSizeMinTextSize="20sp"
+                    android:autoSizeTextType="uniform"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="00:00" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- 속도 | 케이던스 -->
-        <LinearLayout style="@style/Row" android:layout_marginTop="20dp">
+        <!-- 2줄: 속도 | 평균 페이스 -->
+        <LinearLayout style="@style/Row" android:layout_marginTop="28dp">
             <LinearLayout style="@style/Cell">
                 <TextView style="@style/Label" android:text="속도 (km/h)" />
-                <TextView android:id="@+id/speed" style="@style/Big" android:text="0.0" android:textSize="40sp" />
+                <TextView
+                    android:id="@+id/speed"
+                    style="@style/Big"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:autoSizeMaxTextSize="44sp"
+                    android:autoSizeMinTextSize="20sp"
+                    android:autoSizeTextType="uniform"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="0.0" />
             </LinearLayout>
             <LinearLayout style="@style/Cell">
+                <TextView style="@style/Label" android:text="평균 페이스 (/km)" />
+                <TextView
+                    android:id="@+id/pace"
+                    style="@style/Big"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:autoSizeMaxTextSize="44sp"
+                    android:autoSizeMinTextSize="20sp"
+                    android:autoSizeTextType="uniform"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="--'--&quot;" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- 3줄: 케이던스 | 평균 보폭 -->
+        <LinearLayout style="@style/Row" android:layout_marginTop="20dp">
+            <LinearLayout style="@style/Cell">
                 <TextView style="@style/Label" android:text="케이던스 (spm)" />
-                <TextView android:id="@+id/cadence" style="@style/Big" android:text="--" android:textSize="40sp" />
+                <TextView
+                    android:id="@+id/cadence"
+                    style="@style/Big"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:autoSizeMaxTextSize="44sp"
+                    android:autoSizeMinTextSize="20sp"
+                    android:autoSizeTextType="uniform"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="--" />
+            </LinearLayout>
+            <LinearLayout style="@style/Cell">
+                <TextView style="@style/Label" android:text="평균 보폭 (cm)" />
+                <TextView
+                    android:id="@+id/stride"
+                    style="@style/Big"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:autoSizeMaxTextSize="44sp"
+                    android:autoSizeMinTextSize="20sp"
+                    android:autoSizeTextType="uniform"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="--" />
             </LinearLayout>
         </LinearLayout>
 

@@ -19,7 +19,7 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
 
-    private TextView tvDist, tvTime, tvPace, tvSpeed, tvCad, tvSteps, tvState, tvCount;
+    private TextView tvDist, tvTime, tvPace, tvSpeed, tvCad, tvStride, tvSteps, tvState, tvCount;
     private TextView tvToday, tvLatest;
     private Button bMain, bStop;
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -43,6 +43,7 @@ public class MainActivity extends Activity {
         tvPace = findViewById(R.id.pace);
         tvSpeed = findViewById(R.id.speed);
         tvCad = findViewById(R.id.cadence);
+        tvStride = findViewById(R.id.stride);
         tvSteps = findViewById(R.id.steps);
         tvState = findViewById(R.id.state);
         tvCount = findViewById(R.id.countdown);
@@ -163,8 +164,12 @@ public class MainActivity extends Activity {
 
         int cad = RunService.cadenceNow;
         tvCad.setText(RunService.running && !RunService.paused && cad > 0 ? String.valueOf(cad) : "--");
+        // 평균 보폭 = 거리 ÷ 걸음 수 (거리 50m·20걸음 이상일 때만)
+        int st = RunService.steps;
+        tvStride.setText(st >= 20 && m >= 50 ? String.valueOf(Math.round(m / st * 100)) : "--");
+
         tvSteps.setText(RunService.hasStepSensor
-                ? String.format(Locale.US, "걸음 %,d · 평균 케이던스 %s", RunService.steps,
+                ? String.format(Locale.US, "걸음 %,d · 평균 케이던스 %s", st,
                         RunService.avgCadence() > 0 ? String.valueOf(RunService.avgCadence()) : "--")
                 : "이 휴대폰에는 걸음 센서가 없습니다");
 
