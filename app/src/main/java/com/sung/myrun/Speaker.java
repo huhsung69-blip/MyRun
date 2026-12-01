@@ -18,7 +18,9 @@ import java.util.Locale;
 
 /**
  * 음성 안내 담당
- *  - 구글 TTS 엔진이 설치돼 있으면 구글 엔진 사용
+ *  - 기본: 휴대폰 '텍스트 음성 변환' 설정(엔진·목소리·속도·높이)을 그대로 사용
+ *  - 선택: 구글 엔진의 특정 목소리 지정
+ *  - 밝기(음 높이) 조절
  *  - 말하는 동안 음악 등 다른 소리를 작게(덕킹)
  */
 public class Speaker {
@@ -35,7 +37,14 @@ public class Speaker {
     private int pending = 0;
     private int seq = 0;
 
-    public Speaker(Context c, Runnable onReady) {
+    /** 설정된 방식(휴대폰 설정 / 구글 목소리)으로 만들기 */
+    public static Speaker forCurrentMode(Context c, Runnable onReady) {
+        boolean g = "google".equals(c.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                .getString("voice_mode", "system")) && isInstalled(c, GOOGLE_TTS);
+        return new Speaker(c, g, onReady);
+    }
+
+    public Speaker(Context c, boolean useGoogle, Runnable onReady) {
         ctx = c.getApplicationContext();
         am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
         attrs = new AudioAttributes.Builder()
@@ -47,12 +56,17 @@ public class Speaker {
                 .setOnAudioFocusChangeListener(f -> { })
                 .build();
 
-        google = isInstalled(ctx, GOOGLE_TTS);
+        google = useGoogle && isInstalled(ctx, GOOGLE_TTS);
         TextToSpeech.OnInitListener init = status -> {
             if (status != TextToSpeech.SUCCESS) return;
-            tts.setLanguage(Locale.KOREAN);
+            Voice cur = null;
+            try { cur = tts.getVoice(); } catch (Exception ignored) { }
+            if (cur == null || cur.getLocale() == null || !"ko".equals(cur.getLocale().getLanguage())) {
+                tts.setLanguage(Locale.KOREAN);
+            }
             tts.setAudioAttributes(attrs);
-            applySavedVoice();
+            if (google) applySavedVoice();      // 휴대폰 설정 모드에서는 목소리를 건드리지 않음
+            applyPitch();
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override public void onStart(String id) { }
                 @Override public void onDone(String id) { finished(); }
@@ -108,7 +122,6 @@ public class Speaker {
             for (Voice v : tts.getVoices()) {
                 Locale l = v.getLocale();
                 if (l == null || !"ko".equals(l.getLanguage())) continue;
-                if (v.isNetworkConnectionRequired()) continue;
                 if (v.getFeatures() != null
                         && v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) continue;
                 out.add(v);
@@ -133,6 +146,25 @@ public class Speaker {
                 if (v.getName().equals(name)) { tts.setVoice(v); return; }
             }
         } catch (Exception ignored) { }
+    }
+
+    // ---------- 밝기(음 높이) ----------
+    public static final float[] PITCHES = {1.0f, 1.1f, 1.2f, 1.3f};
+    public static final String[] PITCH_NAMES = {"보통", "조금 밝게", "밝게", "아주 밝게"};
+
+    public static int pitchIndex(Context c) {
+        return c.getSharedPreferences("settings", Context.MODE_PRIVATE).getInt("pitch_idx", 0);
+    }
+
+    public void applyPitch() {
+        int i = pitchIndex(ctx);
+        if (i <= 0 || i >= PITCHES.length) return;   // 보통이면 휴대폰 설정 그대로
+        tts.setPitch(PITCHES[i]);
+    }
+
+    public void setPitchNow(int i) {
+        if (!ready) return;
+        tts.setPitch(i > 0 && i < PITCHES.length ? PITCHES[i] : 1.0f);
     }
 
     public void shutdown() {

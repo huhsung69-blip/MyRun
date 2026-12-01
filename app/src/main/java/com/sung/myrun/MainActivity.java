@@ -10,6 +10,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.speech.tts.Voice;
 import android.text.InputType;
 import android.view.View;
@@ -30,14 +31,17 @@ public class MainActivity extends Activity {
 
     private TextView tvDist, tvTime, tvPace, tvSpeed, tvCad, tvSteps;
     private LinearLayout histList;
-    private Button bMain, bStop, bVoice, bAdd, bAuto;
+    private Button bMain, bStop, bVoice, bAdd, bAuto, bPitch, bTtsSet;
     private TextView tvCount, tvState;
     private boolean counting = false;
+    private boolean backFromSettings = false;
     private final Handler h = new Handler(Looper.getMainLooper());
     private boolean wasRunning = false;
 
-    private Speaker speaker;
-    private List<Voice> koVoices = new ArrayList<>();
+    private Speaker sysSpeaker;      // 휴대폰 설정 그대로
+    private Speaker gSpeaker;        // 구글 엔진 (설치돼 있을 때)
+    private List<Voice> gVoices = new ArrayList<>();
+    private static final String SAMPLE = "첫 500미터. 시간 2분 50초. 페이스 5분 40초.";
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -62,6 +66,8 @@ public class MainActivity extends Activity {
         bStop = findViewById(R.id.btnStop);
         bVoice = findViewById(R.id.btnVoice);
         bAuto = findViewById(R.id.btnAuto);
+        bPitch = findViewById(R.id.btnPitch);
+        bTtsSet = findViewById(R.id.btnTtsSettings);
         tvCount = findViewById(R.id.countdown);
         tvState = findViewById(R.id.state);
 
@@ -76,11 +82,24 @@ public class MainActivity extends Activity {
         });
         showAutoLabel();
 
-        speaker = new Speaker(this, () -> runOnUiThread(this::loadVoices));
+        bPitch.setOnClickListener(v -> nextPitch());
+        bTtsSet.setOnClickListener(v -> openTtsSettings());
+        showPitchLabel();
+
+        sysSpeaker = new Speaker(this, false, () -> runOnUiThread(this::showVoiceLabel));
+        if (Speaker.isInstalled(this, Speaker.GOOGLE_TTS)) {
+            gSpeaker = new Speaker(this, true, () -> runOnUiThread(this::loadVoices));
+        }
     }
 
     @Override protected void onResume() {
         super.onResume();
+        // 휴대폰 음성 설정에서 돌아왔을 때 새 설정 반영
+        if (sysSpeaker != null && backFromSettings) {
+            backFromSettings = false;
+            sysSpeaker.shutdown();
+            sysSpeaker = new Speaker(this, false, () -> runOnUiThread(this::showVoiceLabel));
+        }
         wasRunning = RunService.running;
         renderHistory();
         h.post(tick);
@@ -92,43 +111,94 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        if (speaker != null) speaker.shutdown();
+        if (sysSpeaker != null) sysSpeaker.shutdown();
+        if (gSpeaker != null) gSpeaker.shutdown();
         super.onDestroy();
     }
 
     // ---------- 목소리 고르기 ----------
+    private boolean googleMode() {
+        return gSpeaker != null && "google".equals(
+                getSharedPreferences("settings", MODE_PRIVATE).getString("voice_mode", "system"));
+    }
+
+    /** 지금 설정으로 말하는 스피커 */
+    private Speaker current() {
+        return googleMode() ? gSpeaker : sysSpeaker;
+    }
+
     private void loadVoices() {
-        koVoices = speaker.koreanVoices();
+        gVoices = gSpeaker.koreanVoices();
         showVoiceLabel();
     }
 
     private int currentVoiceIndex() {
-        String name = speaker.savedVoiceName();
-        for (int i = 0; i < koVoices.size(); i++) if (koVoices.get(i).getName().equals(name)) return i;
+        if (!googleMode()) return -1;
+        String name = gSpeaker.savedVoiceName();
+        for (int i = 0; i < gVoices.size(); i++) if (gVoices.get(i).getName().equals(name)) return i;
         return -1;
     }
 
     private void showVoiceLabel() {
-        String eng = speaker.isGoogle() ? "구글" : "기본";
-        if (koVoices.isEmpty()) { bVoice.setText(eng + " 음성 (목소리 데이터 없음)"); return; }
         int i = currentVoiceIndex();
-        bVoice.setText(eng + " 목소리 " + (i < 0 ? "기본" : (i + 1) + " / " + koVoices.size()) + "  ▸ 바꾸기");
+        if (i < 0) { bVoice.setText("목소리: 휴대폰 설정 따름  ▸ 바꾸기"); return; }
+        Voice v = gVoices.get(i);
+        bVoice.setText("목소리: 구글 " + (i + 1) + "/" + gVoices.size()
+                + (v.isNetworkConnectionRequired() ? " 고음질" : "") + "  ▸ 바꾸기");
     }
 
+    /** 휴대폰 설정 → 구글 목소리 1 → 2 → … → 다시 휴대폰 설정 */
     private void nextVoice() {
-        if (!speaker.isGoogle()) {
-            Toast.makeText(this, "구글 TTS가 없습니다. Play 스토어에서 'Google 음성 인식 및 음성 합성'을 설치해 주세요",
+        if (gSpeaker == null || gVoices.isEmpty()) {
+            Toast.makeText(this, gSpeaker == null
+                    ? "구글 음성 엔진이 없어 휴대폰 설정 목소리만 쓸 수 있습니다"
+                    : "구글 한국어 목소리 데이터가 없습니다. 아래 '휴대폰 음성 설정 열기'에서 내려받아 주세요",
                     Toast.LENGTH_LONG).show();
-        }
-        if (koVoices.isEmpty()) {
-            Toast.makeText(this, "설정 → 일반 → 텍스트 음성 변환 → 구글 엔진 설정에서 한국어 음성 데이터를 내려받아 주세요",
-                    Toast.LENGTH_LONG).show();
+            sysSpeaker.speak(SAMPLE, true);
             return;
         }
-        int i = (currentVoiceIndex() + 1) % koVoices.size();
-        speaker.setVoice(koVoices.get(i));
-        speaker.speak("첫 500미터. 시간 2분 50초. 페이스 5분 40초.", true);
+        int next = currentVoiceIndex() + 1;
+        SharedPreferences.Editor e = getSharedPreferences("settings", MODE_PRIVATE).edit();
+        if (next >= gVoices.size()) {
+            e.putString("voice_mode", "system").apply();
+            gSpeaker.speak("", true);
+            sysSpeaker.speak(SAMPLE, true);
+        } else {
+            e.putString("voice_mode", "google").apply();
+            Voice v = gVoices.get(next);
+            gSpeaker.setVoice(v);
+            sysSpeaker.speak("", true);
+            gSpeaker.speak(SAMPLE, true);
+            if (v.isNetworkConnectionRequired()) {
+                Toast.makeText(this, "고음질 목소리는 인터넷(데이터)이 필요합니다", Toast.LENGTH_SHORT).show();
+            }
+        }
         showVoiceLabel();
+    }
+
+    // ---------- 밝기 ----------
+    private void showPitchLabel() {
+        bPitch.setText("목소리 밝기: " + Speaker.PITCH_NAMES[Speaker.pitchIndex(this)] + "  ▸ 바꾸기");
+    }
+
+    private void nextPitch() {
+        int i = (Speaker.pitchIndex(this) + 1) % Speaker.PITCHES.length;
+        getSharedPreferences("settings", MODE_PRIVATE).edit().putInt("pitch_idx", i).apply();
+        sysSpeaker.setPitchNow(i);
+        if (gSpeaker != null) gSpeaker.setPitchNow(i);
+        current().speak(SAMPLE, true);
+        showPitchLabel();
+    }
+
+    /** 휴대폰의 '텍스트 음성 변환' 설정 화면 열기 */
+    private void openTtsSettings() {
+        try {
+            backFromSettings = true;
+            startActivity(new Intent("com.android.settings.TTS_SETTINGS"));
+        } catch (Exception e) {
+            try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception ignored) { }
+            Toast.makeText(this, "설정 → 일반 관리 → 텍스트 음성 변환 으로 들어가 주세요", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void showAutoLabel() {
@@ -180,7 +250,7 @@ public class MainActivity extends Activity {
             h.postDelayed(() -> {
                 tvCount.setText(t);
                 tvCount.setTextSize(go ? 96 : 180);
-                speaker.speak(go ? "시작" : t, true);
+                current().speak(go ? "시작" : t, true);
                 if (go) {
                     reallyStart();
                     h.postDelayed(() -> {

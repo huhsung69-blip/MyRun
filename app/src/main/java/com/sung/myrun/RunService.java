@@ -120,7 +120,7 @@ public class RunService extends Service implements LocationListener, SensorEvent
         stepCounter = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
         stepDetector = sm.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR);
         hasStepSensor = stepCounter != null;
-        speaker = new Speaker(this, null);
+        speaker = Speaker.forCurrentMode(this, null);
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(CHANNEL, "러닝 기록", NotificationManager.IMPORTANCE_LOW));
     }

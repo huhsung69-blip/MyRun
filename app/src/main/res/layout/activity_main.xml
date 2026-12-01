@@ -109,6 +109,26 @@
             android:textSize="16sp" />
 
         <Button
+            android:id="@+id/btnPitch"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/btn_voice"
+            android:text="목소리 밝기: 보통"
+            android:textColor="@color/ink"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/btnTtsSettings"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/btn_voice"
+            android:text="휴대폰 음성 설정 열기"
+            android:textColor="@color/ink"
+            android:textSize="16sp" />
+
+        <Button
             android:id="@+id/btnAuto"
             android:layout_width="match_parent"
             android:layout_height="52dp"
